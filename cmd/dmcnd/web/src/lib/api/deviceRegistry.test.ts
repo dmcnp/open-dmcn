@@ -60,7 +60,6 @@ describe('refusals read by code', () => {
 
   it('does not take some other refusal for one of these', () => {
     expect(classifyEnrolment(refusal(403, 'auth_failed'))).toMatchObject({ state: 'unavailable' });
-    expect(classifyEnrolment(refusal(403, 'device_on_probation'))).toMatchObject({ state: 'unavailable' });
     expect(isUnapprovedDevice(refusal(403, 'auth_failed'))).toBe(false);
   });
 

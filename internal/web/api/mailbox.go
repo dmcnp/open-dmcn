@@ -624,7 +624,6 @@ var opErrorStatus = map[string]int{
 	"AUTH_FAILED":              http.StatusForbidden,
 	"DEVICE_NOT_ENROLLED":      http.StatusForbidden,
 	"DEVICE_APPROVAL_REQUIRED": http.StatusForbidden,
-	"DEVICE_ON_PROBATION":      http.StatusForbidden,
 	"DEVICE_RECOVERY_DISABLED": http.StatusForbidden,
 	"DEVICE_ALREADY_ENROLLED":  http.StatusConflict,
 	"INVALID_REQUEST":          http.StatusBadRequest,

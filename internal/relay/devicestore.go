@@ -125,49 +125,6 @@ func (s *DeviceStore) List(ctx context.Context, rxHex string) ([]*dmcnpb.DeviceR
 	return out, nil
 }
 
-// DeviceApprovalProbation is how long a device must have been on a mailbox before it may vouch
-// for ANOTHER device.
-//
-// It closes the multiplication step. A device that reaches a mailbox some way it should not have
-// — an approval talked out of the owner, a moment with an unlocked screen — can read mail, and
-// that is bad enough; what it must not also do is instantly enrol siblings, so that the owner who
-// spots one and retires it is still shut out by the ones they did not see. The probation turns
-// "instant redundancy" into "redundancy tomorrow, if nobody looked", which is the same trade the
-// recovery delay makes.
-//
-// It buys no tenure either way: boundApprovedAt already caps an approval's attested date at the
-// approver's own enrolment, so a chain of approvals can never be older than its youngest link and
-// a key rotation stays as far away as it was.
-//
-// A day rather than the rotation minimum, because this rule is met by ordinary people setting up
-// ordinary devices. The genesis exemption below is what keeps that true on day one.
-const DeviceApprovalProbation = 24 * time.Hour
-
-// DeviceMayVouch reports whether `approver` may approve another device onto this mailbox now,
-// given every device the mailbox already holds.
-//
-// The exemption is what makes the rule livable: a device that is the mailbox's ONLY active one
-// may vouch immediately, whatever its age. That is exactly the account whose first device is
-// adding the second — the case a blanket probation would break, leaving a new user unable to pair
-// a phone for a day and pushing them onto the recovery path, which is slower and weaker. It also
-// covers the owner who recovered into a single new device, which has already waited out the
-// recovery delay to get there.
-func DeviceMayVouch(approver *dmcnpb.DeviceRecord, all []*dmcnpb.DeviceRecord, now time.Time) bool {
-	if !DeviceActive(approver, now) {
-		return false
-	}
-	active := 0
-	for _, d := range all {
-		if DeviceActive(d, now) {
-			active++
-		}
-	}
-	if active <= 1 {
-		return true
-	}
-	return now.Sub(time.Unix(approver.EnrolledAt, 0)) >= DeviceApprovalProbation
-}
-
 // DevicePending reports whether a record is a recovery enrolment still inside its waiting
 // period: admitted, visible, and not yet able to act.
 func DevicePending(d *dmcnpb.DeviceRecord, now time.Time) bool {

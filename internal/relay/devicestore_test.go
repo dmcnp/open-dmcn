@@ -11,8 +11,6 @@ import (
 
 	ds "github.com/ipfs/go-datastore"
 	dssync "github.com/ipfs/go-datastore/sync"
-
-	"dmcn.dev/open-dmcn/dmcnpb"
 )
 
 const devTestRx = "aabbccdd"
@@ -325,82 +323,4 @@ func TestDeviceRegistryIsPerMailbox(t *testing.T) {
 	if _, genesis, err := s.Enroll(ctx, other, devKey(t), nil, false, 0, false, nil, nil); err != nil || !genesis {
 		t.Fatalf("genesis = %v, err = %v; a separate mailbox has its own registry", genesis, err)
 	}
-}
-
-// TestDeviceMayVouch is the multiplication step, and the exemption that keeps the rule livable.
-//
-// The threat it answers: a device that reached a mailbox some way it should not have — an approval
-// talked out of the owner, a borrowed unlocked screen — must not be able to enrol siblings the
-// moment it arrives. Otherwise the owner who notices one hostile device and retires it is still
-// shut out by the ones they never saw, and the only remedy left is a key rotation the attacker may
-// well get to first.
-func TestDeviceMayVouch(t *testing.T) {
-	now := time.Unix(1_800_000_000, 0).UTC()
-	dev := func(name string, enrolledAgo time.Duration, opts ...func(*dmcnpb.DeviceRecord)) *dmcnpb.DeviceRecord {
-		d := &dmcnpb.DeviceRecord{
-			Ed25519PublicKey: []byte(name),
-			EnrolledAt:       now.Add(-enrolledAgo).Unix(),
-		}
-		for _, o := range opts {
-			o(d)
-		}
-		return d
-	}
-	retired := func(d *dmcnpb.DeviceRecord) { d.RetiredAt = now.Add(-time.Hour).Unix() }
-	pending := func(d *dmcnpb.DeviceRecord) { d.EligibleAt = now.Add(time.Hour).Unix() }
-
-	t.Run("the only device may vouch whatever its age", func(t *testing.T) {
-		// The account adding its second device. A blanket probation would leave a new user unable
-		// to pair a phone for a day and push them onto the recovery path, which is slower and
-		// weaker — so this exemption is doing real work, not smoothing a corner.
-		only := dev("genesis", time.Minute)
-		if !DeviceMayVouch(only, []*dmcnpb.DeviceRecord{only}, now) {
-			t.Fatal("a mailbox's only device could not add a second")
-		}
-	})
-
-	t.Run("a device added minutes ago may not vouch beside an established one", func(t *testing.T) {
-		old := dev("laptop", 90*24*time.Hour)
-		fresh := dev("intruder", time.Minute)
-		all := []*dmcnpb.DeviceRecord{old, fresh}
-		if DeviceMayVouch(fresh, all, now) {
-			t.Fatal("a device enrolled a minute ago vouched for another")
-		}
-		if !DeviceMayVouch(old, all, now) {
-			t.Fatal("an established device was refused")
-		}
-	})
-
-	t.Run("probation ends", func(t *testing.T) {
-		old := dev("laptop", 90*24*time.Hour)
-		grown := dev("phone", DeviceApprovalProbation+time.Minute)
-		if !DeviceMayVouch(grown, []*dmcnpb.DeviceRecord{old, grown}, now) {
-			t.Fatal("a device past its probation still could not vouch")
-		}
-	})
-
-	t.Run("retired and pending devices never vouch", func(t *testing.T) {
-		old := dev("laptop", 90*24*time.Hour)
-		gone := dev("stolen", 90*24*time.Hour, retired)
-		waiting := dev("recovered", 90*24*time.Hour, pending)
-		all := []*dmcnpb.DeviceRecord{old, gone, waiting}
-		if DeviceMayVouch(gone, all, now) {
-			t.Fatal("a retired device vouched for another")
-		}
-		// A recovery enrolment inside its waiting period is on the mailbox and cannot act — which
-		// includes vouching, or the delay would buy nothing.
-		if DeviceMayVouch(waiting, all, now) {
-			t.Fatal("a device still inside its recovery wait vouched for another")
-		}
-	})
-
-	t.Run("the exemption counts ACTIVE devices, not entries", func(t *testing.T) {
-		// A mailbox whose other devices are all retired is back to having one. Counting rows
-		// instead would strand that owner: nothing left that may vouch, and no way to add one.
-		alone := dev("survivor", time.Minute)
-		all := []*dmcnpb.DeviceRecord{dev("old1", 90*24*time.Hour, retired), alone}
-		if !DeviceMayVouch(alone, all, now) {
-			t.Fatal("a mailbox with one active device could not add another")
-		}
-	})
 }

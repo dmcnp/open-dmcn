@@ -60,17 +60,6 @@ func (r *Relay) DeviceEnroll(ctx context.Context, rxHex, address string, op *dmc
 		if aerr != nil || !DeviceActive(approverRec, r.devices.now()) {
 			return nil, false, opError("AUTH_FAILED", "the approving device is not enrolled on this mailbox")
 		}
-		existing, lerr := r.devices.List(ctx, rxHex)
-		if lerr != nil {
-			return nil, false, opError("STORAGE_FAILED", "could not read the device registry")
-		}
-		// A device that arrived recently can't yet bring in others, so one wrongly admitted
-		// device can't quietly enrol more before the owner notices it.
-		if !DeviceMayVouch(approverRec, existing, r.devices.now()) {
-			r.log.Warnf("device enrolment for %s refused: the approving device is too new", address)
-			return nil, false, opError("DEVICE_ON_PROBATION",
-				"the approving device is too new to approve another. Approve from a device that has been on this account longer")
-		}
 		at := time.Unix(op.GetApprovedAt(), 0).UTC()
 		if err := identity.VerifyDeviceApproval(approver, address, op.GetEd25519PublicKey(), nonce, op.GetApproverSignature(), at); err != nil {
 			r.log.Warnf("device enrolment for %s carried an approval that does not verify", address)

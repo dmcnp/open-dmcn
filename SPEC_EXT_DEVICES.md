@@ -142,9 +142,8 @@ MUST serialise this check, so two devices racing cannot both be first.
 challenge (§7), so it can't be saved and spent later. Only a party already on the mailbox can get
 that challenge, which is why **the approving device performs the enrolment, not the newcomer**.
 
-An approver must have been on the mailbox for at least 24 hours, unless it is the only active
-device. The wait means one wrongly admitted device can't quietly enrol others before the owner
-notices it. The exemption means a new user can add a second device on their first day.
+Any active device may approve, however recently it joined itself. A relay MUST NOT make an
+approver wait.
 
 **Recovery.** For an owner who has lost every device. The device asks with `recovery` set and joins
 as *pending*: it is visible in the registry and can't act until `eligible_at`, which is the time of
@@ -244,7 +243,6 @@ A client tells outcomes apart by code, never by the words of the message:
 | `DEVICE_NOT_ENROLLED` | The mailbox has devices and the request brought no proof from an active one (§3) | Offers pairing |
 | `DEVICE_ALREADY_ENROLLED` | This key is enrolled | Nothing: this is success |
 | `DEVICE_APPROVAL_REQUIRED` | The registry is claimed and this key isn't on it, or it was removed | Offers pairing |
-| `DEVICE_ON_PROBATION` | The approver is too new (§4) | Asks for approval from an older device |
 | `DEVICE_RECOVERY_DISABLED` | The domain has no recovery path | Says so |
 | `AUTH_FAILED` | A signature didn't verify, the approver or signer isn't active, or a class B operation came without the account signature (§3) | Stops |
 | `INVALID_REQUEST` | The request is malformed or breaks a rule above | Stops |

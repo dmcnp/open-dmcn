@@ -546,8 +546,7 @@ func TestDeviceRegistryOverTheWire(t *testing.T) {
 	})
 	wantCode(t, err, "AUTH_FAILED")
 
-	// The first device approves the second, over this exchange's nonce. A third would have to
-	// wait: with two devices on the mailbox, a new one can't vouch for another for a day.
+	// The first device approves the second, over this exchange's nonce.
 	if _, err := w.send(ctx, true, &first, func(nonce []byte) *dmcnpb.MailboxOp {
 		sig, _ := identity.SignDeviceApproval(first.priv, w.rec.Address, second.pub, nonce, at)
 		return &dmcnpb.MailboxOp{Op: &dmcnpb.MailboxOp_DeviceEnroll{DeviceEnroll: &dmcnpb.MailboxDeviceEnrollOp{
@@ -556,7 +555,17 @@ func TestDeviceRegistryOverTheWire(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("approved enrolment: %v", err)
 	}
-	// The list needs the account key as well, and shows both.
+	// The second approves a third at once: an approved device does not wait to approve another.
+	third := newTestDevice(t)
+	if _, err := w.send(ctx, true, &second, func(nonce []byte) *dmcnpb.MailboxOp {
+		sig, _ := identity.SignDeviceApproval(second.priv, w.rec.Address, third.pub, nonce, at)
+		return &dmcnpb.MailboxOp{Op: &dmcnpb.MailboxOp_DeviceEnroll{DeviceEnroll: &dmcnpb.MailboxDeviceEnrollOp{
+			Ed25519PublicKey: third.pub, ApproverEd25519PublicKey: second.pub, ApproverSignature: sig, ApprovedAt: at.Unix(),
+		}}}
+	}); err != nil {
+		t.Fatalf("a device approved a moment ago could not approve another: %v", err)
+	}
+	// The list needs the account key as well, and shows all three.
 	_, err = w.send(ctx, false, &second, func([]byte) *dmcnpb.MailboxOp {
 		return &dmcnpb.MailboxOp{Op: &dmcnpb.MailboxOp_DeviceList{DeviceList: &dmcnpb.MailboxDeviceListOp{}}}
 	})
@@ -564,7 +573,7 @@ func TestDeviceRegistryOverTheWire(t *testing.T) {
 	resp, err = w.send(ctx, true, &second, func([]byte) *dmcnpb.MailboxOp {
 		return &dmcnpb.MailboxOp{Op: &dmcnpb.MailboxOp_DeviceList{DeviceList: &dmcnpb.MailboxDeviceListOp{}}}
 	})
-	if err != nil || len(resp.GetMailboxDeviceList().GetDevices()) != 2 {
+	if err != nil || len(resp.GetMailboxDeviceList().GetDevices()) != 3 {
 		t.Fatalf("device list: %d devices, err=%v", len(resp.GetMailboxDeviceList().GetDevices()), err)
 	}
 
