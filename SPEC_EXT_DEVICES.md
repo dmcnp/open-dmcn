@@ -330,8 +330,10 @@ message CloneResponse {
 }
 ```
 
-A device that already holds the keys, from a backup for example, still needs step 4 and can ignore
-step 5.
+A device that already holds the keys, from a backup for example, still needs step 4 and can leave
+the answer in step 5 unread. The approver sends it all the same, so the newcomer MUST still open
+its throwaway mailbox once before it asks: a relay may refuse mail for a mailbox whose owner has
+never proved itself there. It SHOULD delete the answer once it has been let on.
 
 ### Read-only pairing
 
