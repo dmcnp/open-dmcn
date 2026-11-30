@@ -26,3 +26,6 @@ cmd/dmcnd/web/node_modules/
 
 # OS / editor cruft
 .DS_Store
+
+# Scratch files, such as a drafted commit message
+tmp/

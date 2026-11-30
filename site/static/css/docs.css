@@ -159,3 +159,24 @@
   border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
   background: #ffffff;
 }
+
+/* ============================================================
+   A row of phone screenshots (/app/), on an ordinary page. The
+   text stays at reading width and the row uses the whole column,
+   which lines up with the header. Four across, two on a narrow
+   screen.
+   ============================================================ */
+.prose:has(> figure.app-shots) { max-width: none; }
+.prose:has(> figure.app-shots) > :not(figure) { max-width: 74ch; }
+figure.app-shots {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 2vw, 24px);
+  margin: 28px 0 36px;
+}
+figure.app-shots img {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-lg);
+  background: #ffffff;
+}
+@media (max-width: 720px) {
+  figure.app-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

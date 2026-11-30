@@ -80,6 +80,10 @@ func sitePages() []pageSpec {
 		{url: "/faq/", src: "faq.md", tmpl: "doc.html", toc: true},
 		// Standalone: reachable by URL (and the sitemap), deliberately not in the nav.
 		{url: "/trust/", src: "trust.md", tmpl: "wide.html"},
+		// The iPhone app's pages live under /app/. App Store Connect links to both: /app/ as the
+		// support page, /app/privacy/ as the privacy policy.
+		{url: "/app/", src: "app.md", tmpl: "page.html"},
+		{url: "/app/privacy/", src: "app-privacy.md", tmpl: "page.html"},
 		modulePage,
 		{url: "/404.html", src: "404.md", tmpl: "page.html"},
 	}
