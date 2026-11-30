@@ -10,29 +10,34 @@ This policy covers the open-dmcn app for iPhone, published by DMCN LLC. It took 
 
 ## The short version
 
-The app collects nothing. It has no analytics, no ads and no tracking, and it sends nothing to
-DMCN LLC. It talks only to the mail server you sign in to.
+The app collects nothing. It has no analytics, no ads and no tracking. It sends nothing to
+DMCN LLC, unless the mail server you sign in to is one DMCN LLC runs. It talks only to that
+mail server, unless you turn on pictures from the internet (see below).
 
 ## What stays on your phone
 
 - **Your keys.** They are kept in the iPhone's keychain, for this device only. They are not
   synced to iCloud, and a backup of the phone cannot put them onto a different device.
-- **Your mail, once opened.** Mail is decrypted on the phone. The app keeps a search index and
-  a few settings on the device.
+- **Your mail, once opened.** Mail is decrypted on the phone. The app keeps a search index, the
+  keys it has seen for your contacts and a few settings on the device. If your server offers no
+  storage for folders, labels, contacts and drafts, those are kept on the device too.
 - **Your block list.** The senders you block are remembered on the phone and are not sent to
   the server.
 - **Face ID or Touch ID.** If you choose to unlock with it, the check is done by the iPhone.
   The app never sees your face or fingerprint data.
 
-Removing an account from the app deletes that account's keys and search index from the phone.
+Removing an account from the app deletes that account's keys and everything the app stored for
+it. One key stays: the one that names this phone to your mailbox. It cannot open anything
+without the account's keys.
 
 ## What goes to your mail server
 
-The app connects to the server you typed in when you set it up, and to nothing else. That
-server receives what a mail service needs to work:
+The app connects to the server you typed in when you set it up. The one exception is pictures
+from the internet, if you turn them on. That server receives what a mail service needs to work:
 
 - your address and your public keys;
 - the mail you send and receive, encrypted so the server cannot read it;
+- the addresses you write to, which the server needs to deliver your mail;
 - your folders, labels, contacts, drafts and settings, encrypted so the server cannot read them;
 - a name for each of your devices, encrypted the same way;
 - the ordinary details of any internet connection, such as your IP address and the time.
@@ -50,13 +55,8 @@ and the bridge and the other person's email provider can read the message.
 ## Pictures in mail
 
 Pictures that are part of a message are shown. Pictures that a message tries to fetch from the
-internet are blocked unless you turn them on in Settings. If you turn them on, the site that
-holds a picture sees your IP address and learns that you opened the message.
-
-## Links
-
-A link you tap opens in your browser. From there, the site you visit and your browser's own
-settings apply.
+internet are blocked. You can turn them on in Settings for senders you trust. If you do, the
+site that holds a picture sees your IP address and learns that you opened the message.
 
 ## What Apple may share with us
 

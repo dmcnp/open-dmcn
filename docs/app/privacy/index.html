@@ -76,26 +76,31 @@
 <p>This policy covers the open-dmcn app for iPhone, published by DMCN LLC. It took effect on
 30 November 2026.</p>
 <h2 id="the-short-version">The short version<a class="hash" href="#the-short-version" aria-label="Link to this section">#</a></h2>
-<p>The app collects nothing. It has no analytics, no ads and no tracking, and it sends nothing to
-DMCN LLC. It talks only to the mail server you sign in to.</p>
+<p>The app collects nothing. It has no analytics, no ads and no tracking. It sends nothing to
+DMCN LLC, unless the mail server you sign in to is one DMCN LLC runs. It talks only to that
+mail server, unless you turn on pictures from the internet (see below).</p>
 <h2 id="what-stays-on-your-phone">What stays on your phone<a class="hash" href="#what-stays-on-your-phone" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>Your keys.</strong> They are kept in the iPhone's keychain, for this device only. They are not
 synced to iCloud, and a backup of the phone cannot put them onto a different device.</li>
-<li><strong>Your mail, once opened.</strong> Mail is decrypted on the phone. The app keeps a search index and
-a few settings on the device.</li>
+<li><strong>Your mail, once opened.</strong> Mail is decrypted on the phone. The app keeps a search index, the
+keys it has seen for your contacts and a few settings on the device. If your server offers no
+storage for folders, labels, contacts and drafts, those are kept on the device too.</li>
 <li><strong>Your block list.</strong> The senders you block are remembered on the phone and are not sent to
 the server.</li>
 <li><strong>Face ID or Touch ID.</strong> If you choose to unlock with it, the check is done by the iPhone.
 The app never sees your face or fingerprint data.</li>
 </ul>
-<p>Removing an account from the app deletes that account's keys and search index from the phone.</p>
+<p>Removing an account from the app deletes that account's keys and everything the app stored for
+it. One key stays: the one that names this phone to your mailbox. It cannot open anything
+without the account's keys.</p>
 <h2 id="what-goes-to-your-mail-server">What goes to your mail server<a class="hash" href="#what-goes-to-your-mail-server" aria-label="Link to this section">#</a></h2>
-<p>The app connects to the server you typed in when you set it up, and to nothing else. That
-server receives what a mail service needs to work:</p>
+<p>The app connects to the server you typed in when you set it up. The one exception is pictures
+from the internet, if you turn them on. That server receives what a mail service needs to work:</p>
 <ul>
 <li>your address and your public keys;</li>
 <li>the mail you send and receive, encrypted so the server cannot read it;</li>
+<li>the addresses you write to, which the server needs to deliver your mail;</li>
 <li>your folders, labels, contacts, drafts and settings, encrypted so the server cannot read them;</li>
 <li>a name for each of your devices, encrypted the same way;</li>
 <li>the ordinary details of any internet connection, such as your IP address and the time.</li>
@@ -109,11 +114,8 @@ your server's bridge to the email system. From the bridge onward it works as ema
 and the bridge and the other person's email provider can read the message.</p>
 <h2 id="pictures-in-mail">Pictures in mail<a class="hash" href="#pictures-in-mail" aria-label="Link to this section">#</a></h2>
 <p>Pictures that are part of a message are shown. Pictures that a message tries to fetch from the
-internet are blocked unless you turn them on in Settings. If you turn them on, the site that
-holds a picture sees your IP address and learns that you opened the message.</p>
-<h2 id="links">Links<a class="hash" href="#links" aria-label="Link to this section">#</a></h2>
-<p>A link you tap opens in your browser. From there, the site you visit and your browser's own
-settings apply.</p>
+internet are blocked. You can turn them on in Settings for senders you trust. If you do, the
+site that holds a picture sees your IP address and learns that you opened the message.</p>
 <h2 id="what-apple-may-share-with-us">What Apple may share with us<a class="hash" href="#what-apple-may-share-with-us" aria-label="Link to this section">#</a></h2>
 <p>If you have agreed on your iPhone to share diagnostics with app developers, Apple sends us
 crash reports and usage figures that do not identify you. This is Apple's feature and is

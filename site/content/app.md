@@ -23,7 +23,8 @@ It is in testing and is not on the App Store yet. This page will link to it when
 - Marks each message with what was checked: who sent it, which domain vouches for them, and
   whether it came in from ordinary email.
 - Holds back mail whose sender does not match the address it claims.
-- Blocks pictures a message tries to fetch from the internet, unless you turn them on.
+- Blocks pictures a message tries to fetch from the internet, unless you turn them on for
+  senders you trust.
 - Lists the devices on your account, and lets you approve a new one or remove one.
 - Unlocks with Face ID, a passcode or a passphrase.
 
