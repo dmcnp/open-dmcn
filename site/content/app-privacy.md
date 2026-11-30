@@ -58,6 +58,12 @@ Pictures that are part of a message are shown. Pictures that a message tries to 
 internet are blocked. You can turn them on in Settings for senders you trust. If you do, the
 site that holds a picture sees your IP address and learns that you opened the message.
 
+## Links
+
+A link in a message never opens by itself. When you tap one, the app shows you its full address
+first. If you choose to open it, it opens in your browser, and from there the site you visit
+and your browser's own settings apply.
+
 ## What Apple may share with us
 
 If you have agreed on your iPhone to share diagnostics with app developers, Apple sends us
