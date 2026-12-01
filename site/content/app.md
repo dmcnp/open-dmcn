@@ -8,7 +8,7 @@ description: open-dmcn for iPhone is a mail app for servers that speak the DMCN 
 open-dmcn for iPhone is a mail app for servers that speak the DMCN Protocol. Your keys stay on
 the phone, mail is decrypted there, and the app shows you which senders have been checked.
 
-It is in testing and is not on the App Store yet. This page will link to it when it is.
+[Get it on the App Store](https://apps.apple.com/app/id6840747146). It is free.
 
 <figure class="app-shots">
   <img src="/static/img/app/inbox.webp" width="402" height="874" alt="The inbox, with sample mail. Each row shows whether its sender was verified, is unverified, or may be forged.">

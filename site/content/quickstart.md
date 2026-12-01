@@ -76,7 +76,7 @@ classes, and a header you can list without touching a body.
 
 Your **mail** lives in the mailbox on the relay. So does the state that goes with it — contacts,
 Sent, read/unread, labels and settings — kept in the relay's personal storage. Sign in on a phone
-and both are there.
+and both are there. There's an [iPhone app](/app/) for that.
 
 Everything in that store is **sealed to you in the browser before it is sent**. The relay holds
 ciphertext it has no key for; it can count your bytes and hand the blobs back, and that is all.
