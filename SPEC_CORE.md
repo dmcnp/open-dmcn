@@ -264,16 +264,23 @@ Four signatures do not follow it, and an implementation has to know them:
   that the header is internally consistent. Anyone may name another party's address, name their
   own key, and sign. A reader MUST resolve `sender_address` and compare. Where the directory
   answers and the key differs, the message is not from the address it names: a reader MUST NOT
-  render its body, attachments or HTML, and MUST NOT present the claimed address as attribution.
+  present the claimed address as attribution, MUST NOT offer to trust the sender on the strength
+  of it, and MUST NOT render its body, attachments or HTML unasked. That is what a forgery looks
+  like, and also what mail signed before a key rotation looks like, and a reader cannot tell the
+  two apart, so the decision belongs to the person reading: a reader MAY show the body as escaped
+  plain text behind a warning, and MAY render the HTML or release an attachment for that one
+  message once they have been warned and have confirmed. Only the owner's own block refuses a
+  message outright.
   Where the address does not resolve, the message is reported as unverified but NOT rejected. A
   directory outage, or an ordinary sender bridged in from legacy mail, must not empty a mailbox.
 
   Where the directory answers with the same key but says the address's credential failed to
   verify, the domain does not stand behind the address. That can be a revocation, or a broken
   chain that will pass again later. A reader MUST NOT present the claimed address as attribution,
-  and MUST NOT render the message's HTML or offer its attachments. It MAY show the body as escaped
-  plain text behind a warning, so that a fault at the sender's domain does not take their earlier
-  mail with it. A key that differs is the case above, whatever the credential says.
+  and MUST NOT render the message's HTML or offer its attachments unasked. It MAY show the body as
+  escaped plain text behind a warning, so that a fault at the sender's domain does not take their
+  earlier mail with it, and MAY render the HTML or release an attachment on the same warned and
+  confirmed request as above. A key that differs is the case above, whatever the credential says.
 
   A relay cannot perform this check. It sees the transport sender that handed it the envelope,
   which is a different, cleartext field, and it holds no key for the sealed header. The two

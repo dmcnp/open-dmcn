@@ -65,7 +65,7 @@ function gateCopy(
   reason: GateReason,
   who: string,
   first: string,
-  { known, keyChanged, hasHtml, unconfirmed }: { known: boolean; keyChanged: boolean; hasHtml: boolean; unconfirmed: boolean },
+  { known, keyChanged, hasHtml, unconfirmed, unchecked, forged, disowned }: { known: boolean; keyChanged: boolean; hasHtml: boolean; unconfirmed: boolean; unchecked: boolean; forged: boolean; disowned: boolean },
 ): { hiddenTitle: string; hiddenDetail: string; plainTitle: string; plainDetail: string } {
   const links = 'Links show where they really go and cannot be clicked.';
   const checkFirst = `If you are not sure, contact ${first} another way, such as a phone call, before you trust ${keyChanged ? 'the new key' : 'them'}.`;
@@ -77,14 +77,42 @@ function gateCopy(
         plainTitle: 'Shown as plain text because you blocked this sender',
         plainDetail: links,
       };
-    case 'unauthenticated':
+    case 'unauthenticated': {
+      // `unchecked` is mail whose checks could not be run at all, which is not the same as failing them.
+      const title = unchecked
+        ? 'Shown as plain text because this message could not be checked'
+        : 'Shown as plain text because the checks failed';
       return {
-        hiddenTitle: 'Shown as plain text because the checks failed',
+        hiddenTitle: title,
         hiddenDetail: links,
-        plainTitle: 'Shown as plain text because the checks failed',
+        plainTitle: title,
         plainDetail: hasHtml ? `${links} The HTML version can hide where a link leads, so it stays off unless you choose it.` : links,
       };
+    }
     case 'impersonation':
+      // A key the directory does not list for this address. It names both things that look like
+      // this, because the reader is the only one who can tell which it is, and there is nobody to
+      // trust: trusting would pin the directory's key, not the one that signed this.
+      if (forged) {
+        const check = 'If you were expecting it, check with them by phone or text.';
+        return {
+          hiddenTitle: 'Message hidden until you decide',
+          hiddenDetail: `This message says it is from ${who}, but it was not signed with the key on record for that address. It may be forged, or it may have been sent before they changed their key. Nothing in it loads while it is hidden. Reading the plain text is safe. ${check}`,
+          plainTitle: 'Shown as plain text because it may be forged',
+          plainDetail: `${links} Its formatting, images and attachments stay blocked unless you choose them. ${check}`,
+        };
+      }
+      // The domain no longer stands behind the address. There is nobody to trust, so this does not
+      // end on a decision that is not on offer.
+      if (disowned) {
+        const check = 'If you were expecting it, check with them by phone or text.';
+        return {
+          hiddenTitle: 'Message hidden until you decide',
+          hiddenDetail: `The domain for ${who} no longer vouches for that address, so this message may not be from them. Nothing in it loads while it is hidden. Reading the plain text is safe. ${check}`,
+          plainTitle: 'Shown as plain text because the sender is not vouched for',
+          plainDetail: `${links} Its formatting, images and attachments stay blocked unless you choose them. ${check}`,
+        };
+      }
       return {
         hiddenTitle: 'Message hidden until you decide',
         hiddenDetail: `Nothing in this message loads while it is hidden. ${checkFirst}`,
@@ -303,6 +331,8 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
   // The "View HTML anyway" confirmation, open or not. Asked once more because what it renders is
   // exactly what the gate was holding back.
   const [confirmHtml, setConfirmHtml] = useState(false);
+  // The attachment whose "Download anyway" is waiting on a confirmation.
+  const [confirmDownload, setConfirmDownload] = useState<number | null>(null);
 
   const senderContact = contactByAddress(msg.senderAddress);
   // Content signature of the sender's allowlist entry — used as an effect dep so
@@ -440,6 +470,10 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
   // rejects at SMTP solely on DMARC-fail-under-p=reject, so a spoof of a domain publishing no
   // SPF/DKIM arrives as UnverifiedLegacy and would otherwise sail through on the address alone.
   const bridgeAuthenticated = bridgedLegacy && attestation?.trustTier === BridgeTrustTier.VerifiedLegacy;
+  // A bridge's record that could not be verified. Nothing stands behind the address it names, so
+  // there is nobody to trust ("I trust the sender" looked that address up and found no identity),
+  // but the message is still the owner's to read: its text straight away, its HTML if they ask.
+  const bridgeUnverifiable = !!attestation && !bridgedLegacy;
   // The directory's active-distrust verdicts. evaluateSenderTrust already computes these; before
   // this they only drove the badge, so a message whose displayed sender the directory disowns
   // could still open if that address happened to sit in the address book.
@@ -499,7 +533,9 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
       ? 'unauthenticated'
       : nativeDanger
         ? 'impersonation'
-        : 'unknown';
+        : bridgeUnverifiable
+          ? 'unauthenticated'
+          : 'unknown';
   // A contact held at the gate because this message couldn't be checked. Trusting them again would
   // change nothing, since they are already a contact, so the choice is about this message alone.
   const unconfirmedContact = category === 'pending' && senderIsLegacyContact && gateReason === 'unknown';
@@ -512,17 +548,24 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
   // gated again. For a blocked sender the filter decides before the allowlist is ever consulted.
   // A button that silently does nothing is what made trusting feel broken on exactly the mail
   // that needs the decision.
-  const trustActionable = gateReason !== 'blocked' && gateReason !== 'unauthenticated' && !disowned && !unconfirmedContact;
+  //
+  // Nor can it where the key differs from the directory's: trusting pins the key the directory
+  // lists, which is not the key that signed this, so the message stays exactly where it was.
+  const forged = !bridgedLegacy && nativeTrust?.kind === 'key_mismatch';
+  const trustActionable = gateReason !== 'blocked' && gateReason !== 'unauthenticated' && !disowned && !forged && !unconfirmedContact;
   // "View HTML anyway": the per-message override, scoped to the open message and expiring with
   // it. It grants exactly what trusting the sender would grant this message (its HTML, attachment
   // downloads) and asserts nothing about the next one; remote images stay off regardless (below).
   // Offered where the doubt is about THIS message's rendering — checks that failed, or a contact's
   // key that changed and is waiting on a decision — and only when there is HTML to show. Not for
-  // 'blocked' (the owner's own standing decision, lifted by unblocking), and not where the
-  // directory disowns the signing key outright (key_mismatch, identity_unverifiable): there the
-  // plain-text peek stays the only way in.
+  // 'blocked' (the owner's own standing decision, lifted by unblocking).
+  //
+  // A key the directory does not list (key_mismatch) and an address its domain disowns
+  // (identity_unverifiable) get it too. The doubt there is the gravest there is, which is a reason
+  // to say so in the confirmation, not to take the decision from the owner: a differing key is
+  // also what mail sent before a key change looks like, and only the reader can tell which it is.
   const overrideActionable = !!htmlBody
-    && (gateReason === 'unauthenticated' || (gateReason === 'impersonation' && keyChanged) || unconfirmedContact);
+    && (gateReason === 'unauthenticated' || gateReason === 'impersonation' || unconfirmedContact);
   const gated = trustReady && category !== 'allowlisted' && !messageTrusted;
   // A message whose checks failed opens straight onto its plain text: the doubt is about its links
   // and formatting, not about whether to read it. Every other gate starts hidden.
@@ -552,7 +595,7 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
   // next message and land on that one instead.
   useEffect(() => {
     setRevealed(false); setMessageTrusted(false); setNativeTrust(null); setNativeTrustReady(false);
-    setAckedDownloads(new Set()); setShowHtml(true); setShowOriginal(false); setConfirmHtml(false);
+    setAckedDownloads(new Set()); setShowHtml(true); setShowOriginal(false); setConfirmHtml(false); setConfirmDownload(null);
     setCreating(null); setNewName(''); setCreateErr('');
   }, [msg.hash]);
 
@@ -693,13 +736,27 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
     : null;
   // The gate's copy, resolved once from the reason the gate closed for.
   const senderFirst = firstName(label.primary, counterparty);
-  const gc = gateCopy(gateReason, counterparty, senderFirst, { known: !!senderContact, keyChanged, hasHtml: !!htmlBody, unconfirmed: unconfirmedContact });
+  const gc = gateCopy(gateReason, counterparty, senderFirst, { known: !!senderContact, keyChanged, hasHtml: !!htmlBody, unconfirmed: unconfirmedContact, unchecked: bridgeUnverifiable, forged, disowned });
   const trustLabel = keyChanged ? 'Trust new key' : 'I trust the sender';
-  const htmlWarning = gateReason === 'unauthenticated'
+  const htmlWarning = gateReason === 'unauthenticated' && !bridgeUnverifiable
     ? 'HTML can hide where links really lead. This message failed its checks. Remote images stay off either way.'
-    : unconfirmedContact
+    : unconfirmedContact || bridgeUnverifiable
       ? 'HTML can hide where links really lead. This message could not be checked. Remote images stay off either way.'
+      : forged || disowned
+        ? 'HTML can hide where links really lead, and this message may not be from who it says it is from. Remote images stay off either way.'
       : `HTML can hide where links really lead. ${senderFirst === counterparty ? 'The' : `${senderFirst}’s`} new key is still unconfirmed. Remote images stay off either way.`;
+  // What "Download anyway" must put to the reader, and have confirmed, before it releases a file.
+  // Null where the one press is the acknowledgement, as for a sender who is merely unknown: where
+  // the doubt is about who sent it, one press is not a decision.
+  const downloadWarning = forged || disowned
+    ? 'This message may not be from who it says it is from, and a file from it can be unsafe to open.'
+    : gateReason === 'unauthenticated'
+      ? 'Nothing confirms who sent this message, and a file from it can be unsafe to open.'
+      : null;
+  // A reply goes to the address the message names. Where the key differs that is not who wrote
+  // it, so the reply would reach someone who did not. A disowned address is still its writer's:
+  // the key matches, and the reply goes back to them.
+  const canReply = !forged;
   const showSource = !!attestation?.verified && !!original && (!gated || plainShown);
 
   // The gate panel's actions, shared by its hidden and plain-text states. Delete and Block sit
@@ -844,8 +901,10 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
                   {sentByMe ? 'from me' : msg.deliveredTo ? `to me at ${msg.deliveredTo}` : 'to me'} &middot; {formatDate(msg.sentAt)} &middot; {formatTime(msg.sentAt)}
                 </div>
               </div>
-              <IconButton variant="outline" aria-label="Reply" title="Reply" onClick={() => onReply(buildReply(false))}><Icon name="reply" /></IconButton>
-              {showReplyAll && (
+              {canReply && (
+                <IconButton variant="outline" aria-label="Reply" title="Reply" onClick={() => onReply(buildReply(false))}><Icon name="reply" /></IconButton>
+              )}
+              {canReply && showReplyAll && (
                 <IconButton variant="outline" aria-label="Reply all" title="Reply all" onClick={() => onReply(replyAll)}><Icon name="reply-all" /></IconButton>
               )}
             </div>
@@ -946,23 +1005,47 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
               {!downloadsUnlocked && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', marginBottom: 'var(--space-2)', padding: 'var(--space-2) var(--space-3)', background: 'var(--warning-subtle)', color: 'var(--text-body)', fontSize: 'var(--text-sm)', borderRadius: 'var(--radius-md)' }}>
                   <Icon name="alert-triangle" size={15} style={{ color: 'var(--warning)', flex: 'none' }} />
-                  <span>Downloads are locked because you haven’t trusted this sender. Files from unknown senders can be unsafe.</span>
+                  {/* Where there is nobody to trust, it does not point at a decision that is not on offer. */}
+                  <span>{trustActionable
+                    ? 'Downloads are locked because you haven’t trusted this sender. Files from unknown senders can be unsafe.'
+                    : 'Downloads are locked because nothing confirms who sent this. Files from unknown senders can be unsafe.'}</span>
                 </div>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
                 {downloadAttachments.map((a, i) => {
                   const enabled = downloadsUnlocked || ackedDownloads.has(i);
                   return (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', padding: 'var(--space-3)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)' }}>
-                      <Icon name="file" size={18} style={{ color: 'var(--text-muted)', flex: 'none' }} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-strong)', fontSize: 'var(--text-sm)' }}>{a.filename || 'attachment'}</div>
-                        <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>{formatBytes(a.content.length)}{a.contentType ? ` · ${a.contentType}` : ''}</div>
+                    <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', padding: 'var(--space-3)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)', background: 'var(--surface-card)' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+                        <Icon name="file" size={18} style={{ color: 'var(--text-muted)', flex: 'none' }} />
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-strong)', fontSize: 'var(--text-sm)' }}>{a.filename || 'attachment'}</div>
+                          <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)' }}>{formatBytes(a.content.length)}{a.contentType ? ` · ${a.contentType}` : ''}</div>
+                        </div>
+                        {enabled ? (
+                          <Button size="sm" variant="secondary" leftIcon={<Icon name="download" size={14} />} onClick={() => downloadAttachment(a)}>Download</Button>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-expanded={downloadWarning ? confirmDownload === i : undefined}
+                            aria-controls={downloadWarning ? 'reader-download-confirm' : undefined}
+                            onClick={() => (downloadWarning
+                              ? setConfirmDownload(c => (c === i ? null : i))
+                              : setAckedDownloads(s => new Set(s).add(i)))}
+                          >Download anyway</Button>
+                        )}
                       </div>
-                      {enabled ? (
-                        <Button size="sm" variant="secondary" leftIcon={<Icon name="download" size={14} />} onClick={() => downloadAttachment(a)}>Download</Button>
-                      ) : (
-                        <Button size="sm" variant="secondary" onClick={() => setAckedDownloads(s => new Set(s).add(i))}>Download anyway</Button>
+                      {!enabled && downloadWarning && confirmDownload === i && (
+                        <HtmlConfirm
+                          id="reader-download-confirm"
+                          label="Confirm allowing the download"
+                          warning={downloadWarning}
+                          cancelLabel="No, keep it locked"
+                          confirmLabel="Yes, allow the download"
+                          onCancel={() => setConfirmDownload(null)}
+                          onConfirm={() => { setConfirmDownload(null); setAckedDownloads(s => new Set(s).add(i)); }}
+                        />
                       )}
                     </div>
                   );
@@ -972,8 +1055,10 @@ export function MessageReader({ msg, sentView, onBack, onReply, mobile = false, 
           )}
 
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <Button variant="secondary" leftIcon={<Icon name="reply" size={16} />} onClick={() => onReply(buildReply(false))}>Reply</Button>
-            {showReplyAll && (
+            {canReply && (
+              <Button variant="secondary" leftIcon={<Icon name="reply" size={16} />} onClick={() => onReply(buildReply(false))}>Reply</Button>
+            )}
+            {canReply && showReplyAll && (
               <Button variant="secondary" leftIcon={<Icon name="reply-all" size={16} />} onClick={() => onReply(replyAll)}>Reply all</Button>
             )}
             <div style={{ flex: 1 }} />
@@ -1091,11 +1176,20 @@ function PickerButton({ icon, label, value, onChange, children }: {
 // HtmlConfirm asks once more before a gated message's HTML is rendered. Floating under its button
 // on a desktop, with the arrow pointing back at it; in the flow on a phone, where a box anchored to
 // a button part-way along a wrapped row would run off the screen.
-function HtmlConfirm({ warning, onCancel, onConfirm, floating = false }: {
+function HtmlConfirm({
+  warning, onCancel, onConfirm, floating = false,
+  id = 'reader-html-confirm', label = 'Confirm showing HTML',
+  cancelLabel = 'No, stay with text only', confirmLabel = 'Yes, show HTML',
+}: {
   warning: string;
   onCancel: () => void;
   onConfirm: () => void;
   floating?: boolean;
+  // The same box asks before a file is released from a message that may be forged.
+  id?: string;
+  label?: string;
+  cancelLabel?: string;
+  confirmLabel?: string;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
   // Escape, or a press anywhere outside the box and its button, closes it.
@@ -1103,20 +1197,20 @@ function HtmlConfirm({ warning, onCancel, onConfirm, floating = false }: {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel(); };
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (boxRef.current?.contains(t) || t?.closest?.('[aria-controls="reader-html-confirm"]')) return;
+      if (boxRef.current?.contains(t) || t?.closest?.(`[aria-controls="${id}"]`)) return;
       onCancel();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onDown);
     return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
-  }, [onCancel]);
+  }, [onCancel, id]);
   const border = 'color-mix(in srgb, var(--danger) 45%, var(--surface-card))';
   return (
     <div
       ref={boxRef}
-      id="reader-html-confirm"
+      id={id}
       role="dialog"
-      aria-label="Confirm showing HTML"
+      aria-label={label}
       style={{
         ...(floating ? { position: 'absolute', top: 'calc(100% + 12px)', left: 0, zIndex: 20, width: 360 } : {}),
         boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 12, padding: '14px 16px',
@@ -1132,8 +1226,8 @@ function HtmlConfirm({ warning, onCancel, onConfirm, floating = false }: {
         <span>{warning}</span>
       </div>
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8 }}>
-        <Button size="sm" variant="secondary" autoFocus onClick={onCancel}>No, stay with text only</Button>
-        <Button size="sm" variant="secondary" onClick={onConfirm} style={{ ...dangerOutline, borderColor: 'var(--danger)', fontWeight: 600 }}>Yes, show HTML</Button>
+        <Button size="sm" variant="secondary" autoFocus onClick={onCancel}>{cancelLabel}</Button>
+        <Button size="sm" variant="secondary" onClick={onConfirm} style={{ ...dangerOutline, borderColor: 'var(--danger)', fontWeight: 600 }}>{confirmLabel}</Button>
       </div>
     </div>
   );
